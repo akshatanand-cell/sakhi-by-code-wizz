@@ -14,13 +14,28 @@ export const app = express();
 app.disable('x-powered-by');
 if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  if (env.appOrigins.includes(origin)) return true;
+
+  if (env.NODE_ENV !== 'production') {
+    try {
+      const { protocol, hostname } = new URL(origin);
+      if ((protocol === 'http:' || protocol === 'https:') && (hostname === 'localhost' || hostname === '127.0.0.1')) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || env.appOrigins.includes(origin) || origin.includes('.vercel.app') || origin.includes('localhost') || origin.includes('127.0.0.1')) {
-      return callback(null, true);
-    }
-    return callback(null, true);
+    callback(null, isAllowedOrigin(origin));
   },
   credentials: true,
 }));
