@@ -89,9 +89,10 @@ export const EmergencySosTab = () => {
       const response = await fetch('/api/sos/contacts', { credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setContacts(data);
-          localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(data));
+        const remoteContacts = Array.isArray(data) ? data : data?.contacts;
+        if (Array.isArray(remoteContacts) && remoteContacts.length > 0) {
+          setContacts(remoteContacts);
+          localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(remoteContacts));
           setShowOnboarding(false);
         }
       }
@@ -201,12 +202,22 @@ export const EmergencySosTab = () => {
           body: JSON.stringify(contactData)
         });
       } else {
-        await fetch('/api/sos/contacts', {
+        const postRes = await fetch('/api/sos/contacts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(contactData)
         });
+        if (postRes.ok) {
+          const saved = await postRes.json();
+          if (saved?.contact?.id) {
+            const synced = updatedContacts.map(c =>
+              c.id === contactData.id ? { ...c, id: saved.contact.id } : c
+            );
+            setContacts(synced);
+            localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(synced));
+          }
+        }
       }
     } catch (backendError) {
       // Backend is optional on static web deployments
