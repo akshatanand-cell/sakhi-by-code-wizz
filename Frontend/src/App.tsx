@@ -9,16 +9,26 @@ import { SakhiWordmarkReveal } from './components/canvas/SakhiWordmarkReveal';
 import { AuthFlowWrapper } from './components/auth/AuthFlowWrapper';
 import { signOut, tryRestoreSession, restoreCognitoSession, type SakhiUser } from './utils/authLogic';
 import { AnimatePresence, motion } from 'motion/react';
-import { Pause, Play, RotateCcw, MessageCircle, X } from 'lucide-react';
+import { Pause, Play, RotateCcw, MessageCircle, ArrowLeft } from 'lucide-react';
 
 type AppState = 'landing' | 'platinum-auth' | 'main' | 'onboarding' | 'sia-intro' | 'chatbot';
 
 export default function App() {
   const [appState, setAppState] = useState<AppState>('landing');
+  const [appHistory, setAppHistory] = useState<AppState[]>([]);
   const [fadeOut, setFadeOut] = useState(false);
   const [user, setUser] = useState<SakhiUser | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
+
+  const navigateTo = (nextState: AppState, recordHistory = true) => {
+    setAppState((prevState) => {
+      if (recordHistory && prevState !== nextState) {
+        setAppHistory((prev) => [...prev, prevState]);
+      }
+      return nextState;
+    });
+  };
 
   // Restore session on browser refresh so users remain signed in
   useEffect(() => {
@@ -41,28 +51,29 @@ export default function App() {
     console.log('🌸 Enter button clicked! Transitioning to auth...');
     setFadeOut(true);
     setTimeout(() => {
-      setAppState('platinum-auth');
+      navigateTo('platinum-auth');
       setFadeOut(false);
       console.log('🌸 Now on platinum-auth page');
     }, 800);
   };
 
   const handleOpenOnboarding = () => {
-    setAppState('onboarding');
+    navigateTo('onboarding');
   };
 
   const handleOnboardingComplete = () => {
-    setAppState('landing');
+    navigateTo('landing');
   };
 
   const handleAuthSuccess = (loggedInUser: SakhiUser) => {
     setUser(loggedInUser);
-    setAppState('main');
+    navigateTo('main');
   };
 
   const handleSignOut = () => {
     signOut();
     setUser(null);
+    setAppHistory([]);
     setAppState('landing');
   };
 
@@ -72,24 +83,46 @@ export default function App() {
       if (savedSia) {
         const parsed = JSON.parse(savedSia);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setAppState('chatbot');
+          navigateTo('chatbot');
           return;
         }
       }
     } catch (e) {}
-    setAppState('sia-intro');
+    navigateTo('sia-intro');
   };
 
   const handleSiaIntroComplete = () => {
     setFadeOut(true);
     setTimeout(() => {
-      setAppState('chatbot');
+      // Advance to chatbot without pushing sia-intro so Back returns cleanly to previous page
+      navigateTo('chatbot', false);
       setFadeOut(false);
     }, 800);
   };
 
-  const handleBackToMain = () => {
-    setAppState('main');
+  const handleGlobalBack = () => {
+    if (appHistory.length > 0) {
+      const previous = appHistory[appHistory.length - 1];
+      setAppHistory((prev) => prev.slice(0, -1));
+      setAppState(previous);
+      return;
+    }
+
+    if (appState !== 'landing') {
+      setAppState('landing');
+      return;
+    }
+
+    if (typeof window !== 'undefined') {
+      const container = document.querySelector('.app-container');
+      if (container && container.scrollTop > 0) {
+        container.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (window.history.length > 1) {
+        window.history.back();
+      }
+    }
   };
 
   const autostart = false;
@@ -211,7 +244,7 @@ export default function App() {
           <SakhiDashboard 
             user={user}
             onSignOut={handleSignOut}
-            onOpenAuth={() => setAppState('platinum-auth')}
+            onOpenAuth={() => navigateTo('platinum-auth')}
             onOpenChatbot={handleOpenChatbot}
           />
           
@@ -230,7 +263,10 @@ export default function App() {
       )}
 
       {appState === 'onboarding' && (
-        <OnboardingFlip onComplete={handleOnboardingComplete} />
+        <OnboardingFlip
+          onComplete={handleOnboardingComplete}
+          onBackToLanding={handleGlobalBack}
+        />
       )}
       
       {appState === 'sia-intro' && (
@@ -239,16 +275,27 @@ export default function App() {
       
       {appState === 'chatbot' && (
         <div className="relative min-h-screen">
-          <button
-            onClick={handleBackToMain}
-            className="fixed top-6 left-6 z-50 flex items-center gap-2 px-6 py-3 bg-white/95 backdrop-blur-lg rounded-full text-sm font-bold text-slate-800 hover:bg-white hover:scale-105 transition-all shadow-xl border border-slate-200"
-          >
-            <X className="w-4 h-4" />
-            Back to Dashboard
-          </button>
           <ChatbotInterface />
         </div>
       )}
+
+      {/* Permanent Back Button visible across all pages (including onboarding flip page) */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleGlobalBack();
+        }}
+        aria-label="Go back"
+        className={`fixed z-[100] inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900/80 text-white text-sm font-semibold backdrop-blur-xl border border-white/25 shadow-xl hover:bg-slate-900 hover:scale-105 active:scale-95 transition-all cursor-pointer ${
+          appState === 'chatbot'
+            ? 'top-[68px] left-4 sm:top-auto sm:bottom-6 sm:left-6'
+            : 'bottom-6 left-6'
+        }`}
+      >
+        <ArrowLeft className="w-4 h-4" />
+        <span>{appState === 'chatbot' ? 'Back to Dashboard' : 'Back'}</span>
+      </button>
       
       <style>{`
         .app-container {

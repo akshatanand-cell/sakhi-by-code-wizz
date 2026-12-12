@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronRight, LogIn, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, LogIn } from 'lucide-react';
 
 // ── Slide definitions ─────────────────────────────────────────────────────────
 const SLIDES = [
@@ -108,11 +108,16 @@ function FloatingEmoji({ emoji, style }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export function OnboardingFlip({ onDone, onBackToLanding }) {
+/**
+ * @param {{ onComplete?: () => void, onDone?: () => void, onBackToLanding?: () => void }} props
+ */
+export function OnboardingFlip({ onComplete, onDone, onBackToLanding }) {
   const [current, setCurrent] = useState(0);
   const [phase, setPhase] = useState('visible'); // 'visible' | 'exit' | 'enter'
 
   const slide = SLIDES[current];
+  const handleFinish = onComplete || onDone || (() => {});
+  const handleBackHome = onBackToLanding || handleFinish;
 
   const transition = (nextIndex, cb) => {
     setPhase('exit');
@@ -132,9 +137,15 @@ export function OnboardingFlip({ onDone, onBackToLanding }) {
     }
   };
 
+  const goPrev = () => {
+    if (current > 0) {
+      transition(current - 1, () => setCurrent((c) => c - 1));
+    }
+  };
+
   const goLogin = () => {
     setPhase('exit');
-    setTimeout(() => onDone(), 300);
+    setTimeout(() => handleFinish(), 300);
   };
 
   // card transform per phase
@@ -197,25 +208,23 @@ export function OnboardingFlip({ onDone, onBackToLanding }) {
           position: 'absolute', top: '20px', left: '24px',
           display: 'flex', alignItems: 'center', gap: '12px', zIndex: 20,
         }}>
-          {onBackToLanding && (
-            <button
-              type="button"
-              onClick={onBackToLanding}
-              style={{
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                borderRadius: '999px',
-                padding: '6px 14px',
-                color: '#fff',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                backdropFilter: 'blur(8px)',
-              }}
-            >
-              ← Home
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleBackHome}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.15)',
+              borderRadius: '999px',
+              padding: '6px 14px',
+              color: '#fff',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            ← Home
+          </button>
           <div style={{
             width: '38px', height: '38px', borderRadius: '12px',
             background: 'linear-gradient(135deg, #89A98F, #4F7667)',
@@ -379,16 +388,38 @@ export function OnboardingFlip({ onDone, onBackToLanding }) {
               {slide.body}
             </p>
 
-            {/* footer row: dots + button */}
+            {/* footer row: dots + navigation buttons */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '16px',
+              gap: '12px',
             }}>
               <Dots total={SLIDES.length} current={current} activeColor={slide.dotActive} />
 
-              {slide.isLast ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {current > 0 && (
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '4px',
+                      padding: '12px 16px',
+                      borderRadius: '999px',
+                      background: 'rgba(255,255,255,0.1)',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                      cursor: 'pointer',
+                      color: '#fff', fontWeight: 600, fontSize: '13px',
+                      transition: 'transform 0.15s, background 0.15s',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <ChevronLeft size={15} />
+                    Back
+                  </button>
+                )}
+
+                {slide.isLast ? (
                 <button
                   onClick={goLogin}
                   style={{
@@ -431,6 +462,7 @@ export function OnboardingFlip({ onDone, onBackToLanding }) {
                   <ChevronRight size={16} />
                 </button>
               )}
+              </div>
             </div>
           </div>
         </div>
